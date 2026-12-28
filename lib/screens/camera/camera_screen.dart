@@ -290,6 +290,7 @@ class _CameraScreenState extends State<CameraScreen>
       provider.abrirEnModoIa = false;
       if (_viewMode != _ViewMode.ai) setState(() => _viewMode = _ViewMode.ai);
     }
+    if (sel.sinIa && _viewMode == _ViewMode.ai) setState(() => _viewMode = _ViewMode.single); // retransmisión sin IA
     if (_viewMode == _ViewMode.ai) {
       _camaraAbierta = sel.id;
       _claveAbierta = sel.streamKey;
@@ -1746,6 +1747,7 @@ class _CameraScreenState extends State<CameraScreen>
             else
               const Spacer(),
             const SizedBox(width: 8),
+            if (!(provider.selectedCamera?.sinIa ?? false)) ...[ // retransmisión sin IA: no hay vista IA
             _IconBtn(
               icon: _viewMode == _ViewMode.ai
                   ? Icons.videocam_outlined
@@ -1756,6 +1758,7 @@ class _CameraScreenState extends State<CameraScreen>
               onTap: _toggleAiView,
             ),
             const SizedBox(width: 8),
+            ],
             if (_error == null) ...[
               _IconBtn(
                 icon: _savingScreenshot

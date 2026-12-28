@@ -13,6 +13,7 @@ import '../../widgets/vs_button.dart';
 import '../../widgets/vs_text_field.dart';
 import '../../widgets/sheet_header.dart';
 import '../../widgets/vs_cargando.dart';
+import 'servidor_video_screen.dart';
 
 /// Hidden, admin-only developer tools. Reached by tapping the app version 7×
 /// in Settings → About. Lets a developer preview other roles for demos, point
@@ -183,6 +184,15 @@ class _DeveloperScreenState extends State<DeveloperScreen> {
                   household: h,
                   onTrigger: () => _pickAndTrigger(h),
                 )),
+          const SizedBox(height: 28),
+
+          // ── Servidor de video (Oracle sin IA / Azure con IA) ──────────────
+          GestureDetector(
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ServidorVideoScreen())),
+            child: _Tile(icon: Icons.cell_tower, title: l10n.localeCode == 'en' ? 'Video server' : 'Servidor de video',
+                subtitle: l10n.localeCode == 'en' ? 'Oracle (live only) or Azure (AI), per account' : 'Oracle (solo en vivo) o Azure (IA), por cuenta',
+                trailing: Icon(Icons.chevron_right, color: AppColors.textMuted, size: 18)),
+          ),
           const SizedBox(height: 28),
 
           // ── Diagnostics ───────────────────────────────────────────────────

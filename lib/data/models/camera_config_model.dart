@@ -26,6 +26,8 @@ class CameraConfigModel {
   final DateTime? sampleUntil;
   final String? sampleTitle;
   final String? sampleTitleEn;
+  /// "oracle" = su hogar se retransmite por la VM de Oracle: solo video en vivo, sin IA.
+  final String? servidorVideo;
 
   const CameraConfigModel({
     required this.id,
@@ -51,7 +53,11 @@ class CameraConfigModel {
     this.sampleUntil,
     this.sampleTitle,
     this.sampleTitleEn,
+    this.servidorVideo,
   });
+
+  /// Cámara que solo se ve en vivo (retransmisión por Oracle): no hay vista IA.
+  bool get sinIa => servidorVideo == 'oracle';
 
   /// Título del video de ejemplo en el idioma de la app.
   String? sampleTitleFor({required bool english}) =>
@@ -98,6 +104,7 @@ class CameraConfigModel {
           : null,
       sampleTitle: json['sampleTitle'] as String?,
       sampleTitleEn: json['sampleTitleEn'] as String?,
+      servidorVideo: json['servidorVideo'] as String?,
     );
   }
 }
