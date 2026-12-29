@@ -1,3 +1,4 @@
+import '../../core/modo_app.dart';
 import '../../core/utils/pantalla_encendida.dart';
 import 'dart:async';
 
@@ -1581,6 +1582,7 @@ class _CameraScreenState extends State<CameraScreen>
               _LiveBadge(isLive: _isPlaying),
               const SizedBox(width: 6),
               // Debug protocol tag — tap to force a fresh RTSP attempt.
+              if (!(context.watch<ModoApp?>() ?? ModoApp.instance).soloVideo) // modo simple: sin datos técnicos
               _ProtocolTag(
                 protocol: _activeProtocol,
                 fellBack: _rtspFellBack,
@@ -1797,7 +1799,8 @@ class _CameraScreenState extends State<CameraScreen>
               ),
               const SizedBox(width: 8),
             ] else if (!(camSeleccionada?.isMobileWebRtc ?? false) &&
-                !(camSeleccionada?.isSample ?? false)) ...[
+                !(camSeleccionada?.isSample ?? false) &&
+                !(context.watch<ModoApp?>() ?? ModoApp.instance).soloVideo) ...[ // modo simple: sin ajustes de imagen
               _IconBtn(
                 icon: Icons.tune_outlined,
                 tooltip: l10n.tipCameraSettings,
@@ -1909,6 +1912,7 @@ class _CameraScreenState extends State<CameraScreen>
               ),
             ),
             const SizedBox(height: 24),
+            if (!(context.read<ModoApp?>() ?? ModoApp.instance).soloVideo) // modo simple: no agrega cámaras
             _ActionChip(
               icon: Icons.add_circle_outline,
               label: context.l10n.addCamera,
@@ -1959,12 +1963,14 @@ class _CameraScreenState extends State<CameraScreen>
                   label: context.l10n.retry,
                   onTap: _retry,
                 ),
+                if (!(context.read<ModoApp?>() ?? ModoApp.instance).soloVideo) ...[ // modo simple: no configura cámaras
                 const SizedBox(width: 10),
                 _ActionChip(
                   icon: Icons.settings_outlined,
                   label: context.l10n.navSettings,
                   onTap: () => context.push('/settings/cameras'),
                 ),
+                ],
               ],
             ),
           ],

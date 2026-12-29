@@ -9,6 +9,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:provider/provider.dart';
+import 'core/modo_app.dart';
 import 'core/constants/app_constants.dart';
 import 'core/i18n/app_localizations.dart';
 import 'core/network/api_client.dart';
@@ -188,6 +189,7 @@ class _VigiShieldAppState extends State<VigiShieldApp> {
         [_eventProvider, _systemProvider, _cameraProvider, _validationProvider,
           _mobilePublisher, _emergencyProvider, _push]);
     _router = createRouter(_authProvider);
+    ModoApp.instance.conectar(_api, _authProvider, _devSettingsProvider); // modo simple / grabaciones
     _initDeepLinks();
     _push.alAbrirEvento = _abrirEventoPush;
     _authProvider.addListener(_sincronizarPush);
@@ -335,6 +337,7 @@ class _VigiShieldAppState extends State<VigiShieldApp> {
         Provider<CapturaCamara>.value(value: _capturas),
         Provider<EstadoTransmision>.value(value: _estadoTransmision),
         ChangeNotifierProvider.value(value: _authProvider),
+        ChangeNotifierProvider.value(value: ModoApp.instance),
         ChangeNotifierProvider.value(value: _eventProvider),
         ChangeNotifierProvider.value(value: _systemProvider),
         ChangeNotifierProvider.value(value: _cameraProvider),

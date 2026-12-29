@@ -11,11 +11,15 @@ class VsBottomNav extends StatelessWidget {
   /// siempre es oscura, una barra blanca se ve cortada.
   final bool oscura;
 
+  /// Ramas del router que se muestran, en orden (índices de [_items]).
+  final List<int> ramas;
+
   const VsBottomNav({
     super.key,
     required this.currentIndex,
     required this.onTap,
     this.oscura = false,
+    this.ramas = const [0, 1, 2, 3],
   });
 
   static const _items = [
@@ -23,12 +27,14 @@ class VsBottomNav extends StatelessWidget {
     _NavItemData(icon: Icons.videocam_outlined, activeIcon: Icons.videocam_rounded),
     _NavItemData(icon: Icons.history_outlined, activeIcon: Icons.history),
     _NavItemData(icon: Icons.settings_outlined, activeIcon: Icons.settings_rounded),
+    _NavItemData(icon: Icons.video_library_outlined, activeIcon: Icons.video_library),
   ];
 
   static String _label(AppStrings l10n, int i) => switch (i) {
         0 => l10n.navHome,
         1 => l10n.navCamera,
         2 => l10n.navHistory,
+        4 => l10n.localeCode == 'en' ? 'Recordings' : 'Grabaciones',
         _ => l10n.navSettings,
       };
 
@@ -50,7 +56,8 @@ class VsBottomNav extends StatelessWidget {
         child: SizedBox(
           height: 64,
           child: Row(
-            children: List.generate(_items.length, (i) {
+            children: List.generate(ramas.length, (posicion) {
+              final i = ramas[posicion];
               final item = _items[i];
               final isActive = i == currentIndex;
               return Expanded(

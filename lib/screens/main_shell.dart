@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../core/orientation/orientacion_app.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import '../core/modo_app.dart';
 import '../providers/ui_provider.dart';
 import '../widgets/animaciones.dart';
 import '../widgets/vs_bottom_nav.dart';
@@ -54,6 +55,9 @@ class _MainShellState extends State<MainShell> {
     // Hide the app's bottom nav when the camera is fullscreen so the live view
     // takes the entire screen (the system bars are hidden by the camera screen).
     final fullscreen = context.watch<UiProvider>().cameraFullscreen;
+    // Modo simple: Cámara, Grabaciones y Ajustes. Hogar en Oracle: además Grabaciones.
+    final modo = (context.watch<ModoApp?>() ?? ModoApp.instance);
+    final ramas = modo.soloVideo ? const [1, 4, 3] : (modo.grabaciones ? const [0, 1, 2, 4, 3] : const [0, 1, 2, 3]);
     return Scaffold(
       body: TutorialInicial(
         pestanaActual: () => widget.navigationShell.currentIndex,
@@ -65,6 +69,7 @@ class _MainShellState extends State<MainShell> {
               key: TutorialClaves.navegacion,
               currentIndex: widget.navigationShell.currentIndex,
               oscura: widget.navigationShell.currentIndex == _cameraTabIndex,
+              ramas: ramas,
               onTap: (index) {
                 // Gira en el mismo toque, sin esperar al redibujado.
                 OrientacionApp.instance.setPestanaCamara(index == _cameraTabIndex);

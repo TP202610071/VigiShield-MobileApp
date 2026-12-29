@@ -1,4 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
+import '../core/modo_app.dart';
+import '../screens/grabaciones/grabaciones_screen.dart';
 import '../providers/auth_provider.dart';
 import '../screens/splash_screen.dart';
 import '../screens/auth/login_screen.dart';
@@ -23,7 +26,7 @@ import '../screens/settings/face_enrollment_screen.dart';
 
 GoRouter createRouter(AuthProvider authProvider) => GoRouter(
       initialLocation: '/splash',
-      refreshListenable: authProvider,
+      refreshListenable: Listenable.merge([authProvider, ModoApp.instance]),
       redirect: (context, state) {
         final auth = authProvider.state;
         final path = state.uri.path;
@@ -42,6 +45,10 @@ GoRouter createRouter(AuthProvider authProvider) => GoRouter(
 
         if (!isAuth && !publicPaths.contains(path)) return '/login';
         if (isAuth && publicPaths.contains(path)) return '/dashboard';
+        // Modo simple (familia, sin IA): sin Inicio ni Historial; la primera es Cámara.
+        if (isAuth && ModoApp.instance.soloVideo && (path == '/dashboard' || path.startsWith('/history'))) {
+          return '/camera';
+        }
 
         return null;
       },
@@ -140,6 +147,12 @@ GoRouter createRouter(AuthProvider authProvider) => GoRouter(
               GoRoute(
                   path: '/settings',
                   builder: (ctx, st) => const SettingsScreen()),
+            ]),
+            // Índice 4: solo se muestra si el hogar va por Oracle (ver ModoApp).
+            StatefulShellBranch(routes: [
+              GoRoute(
+                  path: '/grabaciones',
+                  builder: (ctx, st) => const GrabacionesScreen()),
             ]),
           ],
         ),

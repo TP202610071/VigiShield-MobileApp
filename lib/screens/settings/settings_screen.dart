@@ -1,3 +1,4 @@
+import '../../core/modo_app.dart';
 import 'package:flutter/material.dart';
 import 'validation_screen.dart';
 import 'emergency_settings_screen.dart';
@@ -59,6 +60,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final dev = context.watch<DevSettingsProvider>();
     final user = auth.user;
     final isPrimary = dev.isPrimaryEffective(user);
+    // Modo simple (familia, sin IA): solo lo básico de la cuenta y la app.
+    final simple = (context.watch<ModoApp?>() ?? ModoApp.instance).soloVideo;
     // Always reachable for a real admin — even while previewing a role — so the
     // developer can switch the role back and never gets locked out of the tools.
     final showDevTile = user?.isAdmin ?? false;
@@ -134,7 +137,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const _BiometricTile(),
               const SizedBox(height: 24),
 
-              if (isPrimary) ...[
+              if (isPrimary && !simple) ...[
                 _SectionLabel(l10n.sectionSystem),
                 const SizedBox(height: 8),
                 _AlertConfigTile(),
@@ -166,6 +169,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
               _SectionLabel(l10n.sectionPreferences),
               const SizedBox(height: 8),
+              if (!simple) ...[
               const TarjetaNotificaciones(),
               const SizedBox(height: 8), // + 8 del margen de la tarjeta = 16, como el resto
               // De cada teléfono, no del hogar: la ve también un secundario.
@@ -189,6 +193,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 },
               ),
               const SizedBox(height: 16),
+              ],
               _LanguageTile(),
               const SizedBox(height: 16),
               const SelectorTema(),
