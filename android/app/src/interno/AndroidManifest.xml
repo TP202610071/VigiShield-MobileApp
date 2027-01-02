@@ -1,0 +1,11 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- Build interno (solo para Diego): como el de tienda, sin las herramientas
+         de validacion del OE4, pero con la grabadora de audio de pruebas
+         (GrabadoraAudio.kt), que necesita el microfono y un servicio en primer plano.
+         El comando para compilarlo esta en android/app/build.gradle.kts. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" tools:node="remove"/>
+    <application>
+        <service android:name=".validation.ScreenBufferService" tools:node="remove"/>
+    </application>
+</manifest>

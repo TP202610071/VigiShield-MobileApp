@@ -9,7 +9,10 @@
     <!-- Lo declara flutter_webrtc, pero la camara del telefono transmite sin
          audio (offerToReceiveAudio false): no hay uso real que declarar. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove"/>
+    <!-- Grabadora de audio de pruebas: solo en el build interno. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" tools:node="remove"/>
     <application>
         <service android:name=".validation.ScreenBufferService" tools:node="remove"/>
+        <service android:name=".GrabadoraAudioService" tools:node="remove"/>
     </application>
 </manifest>

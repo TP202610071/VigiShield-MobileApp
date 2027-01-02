@@ -52,8 +52,12 @@ android {
     // El release por defecto es el de tienda. Para un APK de validacion (OE4):
     // flutter build apk --release --dart-define=VIGISHIELD_VALIDATION=true
     //   --android-project-arg=validation=true
+    // Build interno (grabadora de audio de pruebas):
+    // flutter build apk --release --dart-define=VIGISHIELD_INTERNO=true --android-project-arg=interno=true
     if (project.findProperty("validation") != "true") {
-        sourceSets.getByName("release").manifest.srcFile("src/store/AndroidManifest.xml")
+        val manifiesto = if (project.findProperty("interno") == "true") "src/interno/AndroidManifest.xml"
+            else "src/store/AndroidManifest.xml"
+        sourceSets.getByName("release").manifest.srcFile(manifiesto)
     }
 
     buildTypes {

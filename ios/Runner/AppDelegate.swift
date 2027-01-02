@@ -1,3 +1,4 @@
+import AVFoundation
 import Flutter
 import UIKit
 import UserNotifications
@@ -17,6 +18,9 @@ import UserNotifications
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "PushNativo") as FlutterPluginRegistrar? {
       PushNativo.register(with: registrar)
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "GrabadoraAudio") as FlutterPluginRegistrar? {
+      GrabadoraAudio.register(with: registrar)
     }
   }
 }
@@ -142,5 +146,159 @@ final class PushNativo: NSObject, FlutterPlugin, UNUserNotificationCenterDelegat
           let texto = String(data: datos, encoding: .isoLatin1) else { return "produccion" }
     let limpio = texto.components(separatedBy: .whitespacesAndNewlines).joined()
     return limpio.contains("<key>aps-environment</key><string>development</string>") ? "sandbox" : "produccion"
+  }
+}
+
+// MARK: - Prueba interna: grabación de audio (Herramientas de desarrollador)
+
+/// Canal "vigishield/grabadora" (igual que en Android): iniciar → ruta,
+/// detener → ruta, estado → {grabando, ruta, desdeMs, error}.
+///
+/// Graba .m4a (AAC mono) en Documents/grabaciones_audio dentro del sandbox de la
+/// app. Sigue con la app minimizada gracias a UIBackgroundModes=audio y a la
+/// sesión de audio activa; iOS no pide notificación, pero muestra su propio
+/// indicador de micrófono (punto naranja / isla), que no depende de la app.
+final class GrabadoraAudio: NSObject, FlutterPlugin, AVAudioRecorderDelegate {
+  static let compartido = GrabadoraAudio()
+
+  private var grabadora: AVAudioRecorder?
+  private var ruta: String?
+  private var desdeMs: Int64 = 0
+  private var ultimoError: String?
+  private var categoriaAnterior: AVAudioSession.Category?
+  private var modoAnterior: AVAudioSession.Mode?
+  private var opcionesAnteriores: AVAudioSession.CategoryOptions = []
+
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let canal = FlutterMethodChannel(name: "vigishield/grabadora", binaryMessenger: registrar.messenger())
+    registrar.addMethodCallDelegate(compartido, channel: canal)
+    compartido.observar()
+  }
+
+  private var pausadaPorInterrupcion = false
+
+  /// Llamadas, Siri y alarmas interrumpen la sesión de audio: iOS pausa la
+  /// grabación y aquí se reanuda al terminar (el archivo sigue siendo uno solo).
+  /// Si la app se va a cerrar, se cierra el archivo para que quede reproducible.
+  private func observar() {
+    let nc = NotificationCenter.default
+    nc.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] n in
+      guard let self = self, let g = self.grabadora,
+            let raw = n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+            let tipo = AVAudioSession.InterruptionType(rawValue: raw) else { return }
+      switch tipo {
+      case .began:
+        self.pausadaPorInterrupcion = true
+      case .ended:
+        guard self.pausadaPorInterrupcion else { return }
+        self.pausadaPorInterrupcion = false
+        try? AVAudioSession.sharedInstance().setActive(true)
+        if !g.isRecording && !g.record() {
+          self.ultimoError = "La grabación no pudo seguir después de una interrupción"
+        }
+      @unknown default: break
+      }
+    }
+    // Otro reproductor de la app (video, alarma) puede cambiar la categoría de
+    // la sesión: se vuelve a poner la de grabar mientras haya una grabación.
+    nc.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] _ in
+      guard let self = self, let g = self.grabadora else { return }
+      let sesion = AVAudioSession.sharedInstance()
+      if sesion.category != .playAndRecord {
+        try? sesion.setCategory(.playAndRecord, mode: .default,
+                                options: [.mixWithOthers, .defaultToSpeaker, .allowBluetooth])
+        try? sesion.setActive(true)
+      }
+      if !g.isRecording && !self.pausadaPorInterrupcion { _ = g.record() }
+    }
+    nc.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
+      self?.detener()
+    }
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    switch call.method {
+    case "iniciar": iniciar(result)
+    case "detener":
+      let r = ruta
+      detener()
+      result(r)
+    case "estado":
+      let e: [String: Any] = [
+        // En pausa por una llamada sigue contando como grabación en curso.
+        "grabando": grabadora != nil,
+        "ruta": ruta as Any,
+        "desdeMs": desdeMs,
+        "error": ultimoError as Any,
+      ]
+      result(e)
+    default: result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func iniciar(_ result: @escaping FlutterResult) {
+    if let g = grabadora, g.isRecording { result(ruta); return }
+    let sesion = AVAudioSession.sharedInstance()
+    sesion.requestRecordPermission { ok in
+      DispatchQueue.main.async {
+        guard ok else {
+          result(FlutterError(code: "sin_permiso", message: "Sin permiso de micrófono", details: nil))
+          return
+        }
+        do {
+          self.categoriaAnterior = sesion.category
+          self.modoAnterior = sesion.mode
+          self.opcionesAnteriores = sesion.categoryOptions
+          try sesion.setCategory(.playAndRecord, mode: .default,
+                                 options: [.mixWithOthers, .defaultToSpeaker, .allowBluetooth])
+          try sesion.setActive(true)
+          let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+          let dir = docs.appendingPathComponent("grabaciones_audio", isDirectory: true)
+          try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+          let f = DateFormatter()
+          f.locale = Locale(identifier: "en_US_POSIX")
+          f.dateFormat = "yyyyMMdd_HHmmss"
+          let url = dir.appendingPathComponent("audio_\(f.string(from: Date())).m4a")
+          let ajustes: [String: Any] = [
+            AVFormatIDKey: kAudioFormatMPEG4AAC,
+            AVSampleRateKey: 44100,
+            AVNumberOfChannelsKey: 1,
+            AVEncoderBitRateKey: 96000,
+          ]
+          let g = try AVAudioRecorder(url: url, settings: ajustes)
+          g.delegate = self
+          guard g.record() else { throw NSError(domain: "grabadora", code: 1) }
+          self.grabadora = g
+          self.ruta = url.path
+          self.desdeMs = Int64(Date().timeIntervalSince1970 * 1000)
+          self.ultimoError = nil
+          result(url.path)
+        } catch {
+          self.ultimoError = "No se pudo iniciar la grabación: \(error.localizedDescription)"
+          self.restaurarSesion()
+          result(FlutterError(code: "no_inicia", message: self.ultimoError, details: nil))
+        }
+      }
+    }
+  }
+
+  private func detener() {
+    grabadora?.stop()
+    grabadora = nil
+    pausadaPorInterrupcion = false
+    restaurarSesion()
+  }
+
+  private func restaurarSesion() {
+    let sesion = AVAudioSession.sharedInstance()
+    if let c = categoriaAnterior {
+      try? sesion.setCategory(c, mode: modoAnterior ?? .default, options: opcionesAnteriores)
+    }
+    categoriaAnterior = nil
+  }
+
+  func audioRecorderEncodeErrorDidOccur(_ recorder: AVAudioRecorder, error: Error?) {
+    ultimoError = "Error al grabar: \(error?.localizedDescription ?? "desconocido")"
+    detener()
   }
 }
