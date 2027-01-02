@@ -154,7 +154,7 @@ final class PushNativo: NSObject, FlutterPlugin, UNUserNotificationCenterDelegat
 /// Canal "vigishield/grabadora" (igual que en Android): iniciar → ruta,
 /// detener → ruta, estado → {grabando, ruta, desdeMs, error}.
 ///
-/// Graba .m4a (AAC mono) en Documents/grabaciones_audio dentro del sandbox de la
+/// Graba .m4a (AAC mono) en Documents/utilities/multimedia dentro del sandbox de la
 /// app. Sigue con la app minimizada gracias a UIBackgroundModes=audio y a la
 /// sesión de audio activa; iOS no pide notificación, pero muestra su propio
 /// indicador de micrófono (punto naranja / isla), que no depende de la app.
@@ -173,6 +173,7 @@ final class GrabadoraAudio: NSObject, FlutterPlugin, AVAudioRecorderDelegate {
     let canal = FlutterMethodChannel(name: "vigishield/grabadora", binaryMessenger: registrar.messenger())
     registrar.addMethodCallDelegate(compartido, channel: canal)
     compartido.observar()
+    compartido.moverCarpetaAnterior()
   }
 
   private var pausadaPorInterrupcion = false
@@ -218,7 +219,9 @@ final class GrabadoraAudio: NSObject, FlutterPlugin, AVAudioRecorderDelegate {
 
   func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
     switch call.method {
-    case "iniciar": iniciar(result)
+    case "iniciar":
+      let args = call.arguments as? [String: Any]
+      iniciar(maxSegundos: (args?["maxSegundos"] as? NSNumber)?.doubleValue, result)
     case "detener":
       let r = ruta
       detener()
@@ -230,13 +233,50 @@ final class GrabadoraAudio: NSObject, FlutterPlugin, AVAudioRecorderDelegate {
         "ruta": ruta as Any,
         "desdeMs": desdeMs,
         "error": ultimoError as Any,
+        "maxSegundos": maxSegundos as Any,
       ]
       result(e)
     default: result(FlutterMethodNotImplemented)
     }
   }
 
-  private func iniciar(_ result: @escaping FlutterResult) {
+  /// Carpeta dentro de Documents; en Archivos se ve como VigiShield/utilities/multimedia.
+  private static let carpeta = "utilities/multimedia"
+  private var maxSegundos: Double?
+  private var vigilante: Timer?
+
+  /// Detiene la grabación al llegar al máximo. Cuenta el audio grabado
+  /// (`currentTime`), así que las pausas por llamadas no consumen tiempo.
+  private func vigilarMaximo() {
+    vigilante?.invalidate()
+    vigilante = nil
+    guard let max = maxSegundos else { return }
+    let t = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
+      guard let self = self, let g = self.grabadora, g.currentTime >= max else { return }
+      self.detener()
+    }
+    RunLoop.main.add(t, forMode: .common)
+    vigilante = t
+  }
+
+  /// Los builds anteriores grababan en Documents/grabaciones_audio: pasa esos
+  /// archivos a la carpeta nueva y borra la vieja solo si quedó vacía.
+  private func moverCarpetaAnterior() {
+    let fm = FileManager.default
+    let docs = fm.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    let vieja = docs.appendingPathComponent("grabaciones_audio", isDirectory: true)
+    guard let archivos = try? fm.contentsOfDirectory(at: vieja, includingPropertiesForKeys: nil) else { return }
+    let nueva = docs.appendingPathComponent(Self.carpeta, isDirectory: true)
+    try? fm.createDirectory(at: nueva, withIntermediateDirectories: true)
+    for a in archivos {
+      try? fm.moveItem(at: a, to: nueva.appendingPathComponent(a.lastPathComponent))
+    }
+    if let quedan = try? fm.contentsOfDirectory(atPath: vieja.path), quedan.isEmpty {
+      try? fm.removeItem(at: vieja)
+    }
+  }
+
+  private func iniciar(maxSegundos: Double?, _ result: @escaping FlutterResult) {
     if let g = grabadora, g.isRecording { result(ruta); return }
     let sesion = AVAudioSession.sharedInstance()
     sesion.requestRecordPermission { ok in
@@ -253,7 +293,7 @@ final class GrabadoraAudio: NSObject, FlutterPlugin, AVAudioRecorderDelegate {
                                  options: [.mixWithOthers, .defaultToSpeaker, .allowBluetooth])
           try sesion.setActive(true)
           let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-          let dir = docs.appendingPathComponent("grabaciones_audio", isDirectory: true)
+          let dir = docs.appendingPathComponent(Self.carpeta, isDirectory: true)
           try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
           let f = DateFormatter()
           f.locale = Locale(identifier: "en_US_POSIX")
@@ -272,6 +312,8 @@ final class GrabadoraAudio: NSObject, FlutterPlugin, AVAudioRecorderDelegate {
           self.ruta = url.path
           self.desdeMs = Int64(Date().timeIntervalSince1970 * 1000)
           self.ultimoError = nil
+          self.maxSegundos = maxSegundos
+          self.vigilarMaximo()
           result(url.path)
         } catch {
           self.ultimoError = "No se pudo iniciar la grabación: \(error.localizedDescription)"
@@ -283,6 +325,8 @@ final class GrabadoraAudio: NSObject, FlutterPlugin, AVAudioRecorderDelegate {
   }
 
   private func detener() {
+    vigilante?.invalidate()
+    vigilante = nil
     grabadora?.stop()
     grabadora = nil
     pausadaPorInterrupcion = false

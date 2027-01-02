@@ -5,7 +5,7 @@
 # Info.plist ya compilado lo que necesita la grabadora de audio de pruebas:
 #   - UIBackgroundModes = audio: que siga grabando con la app minimizada;
 #   - UIFileSharingEnabled / LSSupportsOpeningDocumentsInPlace: ver las
-#     grabaciones en la app Archivos (En mi iPhone > VigiShield > grabaciones_audio).
+#     grabaciones en la app Archivos (En mi iPhone > VigiShield > utilities > multimedia).
 # Sin esa bandera (el build de tienda) no toca nada: Apple rechaza un modo de
 # fondo que la app publicada no usa.
 #

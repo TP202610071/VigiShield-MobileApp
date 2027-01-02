@@ -14,19 +14,20 @@ class GrabadoraAudio {
   static const _canal = MethodChannel('vigishield/grabadora');
 
   /// Empieza a grabar. Devuelve la ruta del archivo; lanza si no hay permiso.
-  static Future<String?> iniciar() async {
+  /// [maxSegundos] la detiene sola al llegar a ese tiempo (solo iPhone); null = sin límite.
+  static Future<String?> iniciar({int? maxSegundos}) async {
     // En iPhone lo pide el código nativo (permission_handler solo tiene activada
     // la cámara en el Podfile y daría «denegado» siempre).
     if (defaultTargetPlatform == TargetPlatform.android) {
       final p = await Permission.microphone.request();
       if (!p.isGranted) throw PlatformException(code: 'sin_permiso', message: 'Sin permiso de micrófono');
     }
-    return _canal.invokeMethod<String>('iniciar');
+    return _canal.invokeMethod<String>('iniciar', maxSegundos == null ? null : {'maxSegundos': maxSegundos});
   }
 
   static Future<String?> detener() => _canal.invokeMethod<String>('detener');
 
-  /// {grabando, ruta, desdeMs, error}. El servicio sigue aunque se cierre la
+  /// {grabando, ruta, desdeMs, error} y, en iPhone, maxSegundos. El servicio sigue aunque se cierre la
   /// pantalla, así que al volver se pregunta el estado real.
   static Future<Map<String, dynamic>> estado() async {
     final r = await _canal.invokeMapMethod<String, dynamic>('estado');
